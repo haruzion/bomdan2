@@ -30,9 +30,18 @@ export DEVKITPRO=/opt/devkitpro   # 導入先に合わせて変更
 - `tools/` — 上記データヘッダの生成スクリプト（Python）。元になる画像アセット類はこのリポジトリには含みません
 - `docs/SPEC_V1.md` — 設計仕様書
 
-## 素材とライセンスについて
+## ライセンス
 
-- 本リポジトリのソースコードは、作者本人の著作物です。
-- 楽曲・画像データは本作のために制作したオリジナルです（AIによる生成を含みます）。
-- UI文字列の字形ビットマップ（`source/text_data.h`）は、Noto Sans CJK JP（SIL Open Font License 1.1）をレンダリングして生成したものです（生成スクリプトは `tools/gen_text.py`）。フォントファイル自体は含みません。
-- ビルドに使う devkitPro / libgba は外部依存であり、このリポジトリには含みません。
+### MIT ライセンス
+
+本リポジトリの内容は、プログラムコード、生成スクリプト、ビルド関連ファイルに加え、絵（グラフィック）と曲（楽曲）を含む生成済みデータヘッダ類（`source/*_stills.h`、`source/*_sprites.h`、`source/hourly_bg.h`、`source/music_data.h` など）のすべてを、MIT ライセンスのもとで提供します。全文は `LICENSE` を参照してください。
+
+なお、これらのデータは本作のために制作したオリジナルです（AIによる生成を含みます）。
+
+### 例外：フォント字形データ
+
+UI文字列の字形ビットマップ（`source/text_data.h`）は、Noto Sans CJK JP（SIL Open Font License 1.1）をレンダリングして生成したものです（生成スクリプトは `tools/gen_text.py`）。このファイルは第三者の権利物であるため MIT ライセンスの対象ではなく、SIL Open Font License 1.1 に従います。フォントファイル自体は含みません。
+
+### 外部依存
+
+ビルドに使う devkitPro / libgba は外部依存であり、このリポジトリには含みません。
