@@ -1,0 +1,6 @@
+*.gba
+*.elf
+*.sav
+*.map
+build/
+__pycache__/
