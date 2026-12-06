@@ -44,6 +44,14 @@ export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
 export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+# cutin_ed_stills.c (tools/gen_cutin_ed_stills.py) is generated next
+# to its header like the other stills, but is deliberately NOT
+# linked: nothing includes cutin_ed_stills.h, and its arrays carry
+# the same stills as scene_stills.c under partly identical symbol
+# names (cutin_rival_*, cutin_lastboss_*, ed_mv01/03/04_*), so
+# linking it would fail with multiple definitions and would bloat
+# the ROM with a duplicate copy. The header stays declarations-only.
+CFILES		:=	$(filter-out cutin_ed_stills.c,$(CFILES))
 CPPFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
 SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
 

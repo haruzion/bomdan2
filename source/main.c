@@ -49,6 +49,7 @@
 #include "boss.h"
 #include "item.h"
 #include "game.h"
+#include "scene_op.h"   // 2026-12-06 refactor: opening movie scene (scene_op.c)
 
 static void drawTextImg(int idx, int x, int y, u8 col) {
   const TextImg *t = &TEXT_IMGS[idx];
@@ -73,7 +74,8 @@ static void drawTextImgC(int idx, int y, u8 col) {  // centered (screen space on
   drawTextImg(idx, (SCR_W - TEXT_IMGS[idx].w) / 2, y, col);
 }
 // centered with a 1 px dark shadow (P10: text over the still art)
-static void drawTextImgCS(int idx, int y, u8 col) {
+// (declared in game.h: scene_op.c calls it too)
+void drawTextImgCS(int idx, int y, u8 col) {
   int x = (SCR_W - TEXT_IMGS[idx].w) / 2;
   drawTextImg(idx, x + 1, y + 1, C_BLACK);
   drawTextImg(idx, x, y, col);
@@ -3067,7 +3069,8 @@ static void loadStillPalette(const u16 *pal) {
   for (int i = 0; i < 256; i++) bgpal[i] = pal[i];
 }
 // fade16: 0 (black) .. 16 (full)
-static void loadStillPaletteFade(const u16 *pal, int fade16) {
+// (declared in game.h: scene_op.c calls it too)
+void loadStillPaletteFade(const u16 *pal, int fade16) {
   u16 *bgpal = (u16 *)0x05000000;
   for (int i = 0; i < 256; i++) {
     u16 c = pal[i];
@@ -3078,41 +3081,10 @@ static void loadStillPaletteFade(const u16 *pal, int fade16) {
   }
 }
 
-// Opening movie (P10): six cuts in the approved story order
-// (colourful past -> colour drained -> Karen -> the meeting ->
-// the dragon -> the departure), each with its subtitle lines.
-#define OP_CUT_FRAMES 270   // 4.5 s per cut
-#define OP_FADE_FRAMES 24
-#define OP_CUTS 6
-static const u8 *const OP_IMG[OP_CUTS] = {
-  op_mv01_img, op_mv02_img, op_mv03_img,
-  op_mv04_img, op_mv05_img, op_mv06_img
-};
-static const u16 *const OP_PAL[OP_CUTS] = {
-  op_mv01_pal, op_mv02_pal, op_mv03_pal,
-  op_mv04_pal, op_mv05_pal, op_mv06_pal
-};
-static const int OP_SUB[OP_CUTS][2] = {
-  { TXT_OPSUB1,  -1 },
-  { TXT_OPSUB2A, TXT_OPSUB2B },
-  { TXT_OPSUB3A, TXT_OPSUB3B },
-  { TXT_OPSUB4A, TXT_OPSUB4B },
-  { TXT_OPSUB5A, TXT_OPSUB5B },
-  { TXT_OPSUB6A, TXT_OPSUB6B },
-};
-static int opFrame = 0, opDrawnCut = -1;
-static int opLeaving = 0, opLeaveFade = 16;
-
-static void renderOpCut(int cut) {
-  LZ77UnCompWram(OP_IMG[cut], fb);
-  int l1 = OP_SUB[cut][0], l2 = OP_SUB[cut][1];
-  if (l2 < 0) {
-    drawTextImgCS(l1, 138, C_TEXT);
-  } else {
-    drawTextImgCS(l1, 130, C_TEXT);
-    drawTextImgCS(l2, 145, C_TEXT);
-  }
-}
+// Opening movie (P10): moved to scene_op.c in the 2026-12-06
+// refactor (first scene-module split). main.c's state-10 case
+// calls sceneOpUpdate(); the AUTOTEST_OP audit below reads the
+// frame counter through sceneOpFrame().
 
 // ----------------------------------------------------------------
 // Boss-intro cut-ins + ending movie (P10, 2026-12-04 ruling).
@@ -6970,7 +6942,7 @@ int main(void) {
     // and MUS_S1 from the next, once the title handler runs).
     if (state == 10) {
       static int opAuditCut = -1;
-      int c = opFrame / OP_CUT_FRAMES;
+      int c = sceneOpFrame() / OP_CUT_FRAMES;
       if (c != opAuditCut) { dbgLog(233, c, gd_mus_current()); opAuditCut = c; }
     } else {
       static int opAuditDone = 0;
@@ -7207,34 +7179,9 @@ int main(void) {
         }
         break;
       }
-      case 10: {   // opening movie (P10): the six adopted cuts
-                   // with the OP track (S2, registered in phase D,
-                   // wired here). START / A / B fades out early
-                   // into the title; the natural end does the same
-                   // off the last cut's own fade-out.
-        if (gd_mus_current() != MUS_S2) { gd_mus_play(MUS_S2); musOn = 1; }
-        gd_mus_update();
-        int cut = opFrame / OP_CUT_FRAMES;
-        if (cut >= OP_CUTS) cut = OP_CUTS - 1;
-        if (cut != opDrawnCut) { renderOpCut(cut); opDrawnCut = cut; }
-        int local = opFrame % OP_CUT_FRAMES;
-        int fade = 16;
-        if (local < OP_FADE_FRAMES) fade = local * 16 / OP_FADE_FRAMES;
-        if (local >= OP_CUT_FRAMES - OP_FADE_FRAMES)
-          fade = (OP_CUT_FRAMES - 1 - local) * 16 / OP_FADE_FRAMES;
-        if (opLeaving) {
-          opLeaveFade -= 2;
-          if (opLeaveFade < 0) opLeaveFade = 0;
-          if (opLeaveFade < fade) fade = opLeaveFade;
-          if (opLeaveFade == 0) { state = 0; drawnState = -1; }
-        } else if (pressed & (KEY_START | KEY_A | KEY_B)) {
-          opLeaving = 1;
-        }
-        loadStillPaletteFade(OP_PAL[cut], fade);
-        opFrame++;
-        if (opFrame >= OP_CUT_FRAMES * OP_CUTS && !opLeaving) {
-          state = 0; drawnState = -1;
-        }
+      case 10: {   // opening movie (P10): scene_op.c since the
+                   // 2026-12-06 refactor (see scene_op.h).
+        state = sceneOpUpdate(pressed, &drawnState, &musOn);
         break;
       }
       case 11: {   // boss-intro cut-in (P10): full-screen still
